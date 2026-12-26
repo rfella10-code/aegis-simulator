@@ -21,7 +21,7 @@ const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
 
 const MODEL_ALLOW = /^claude-(sonnet|haiku|3-5-sonnet|3-5-haiku)/;
-const MAX_TOKENS_CAP = 1500;
+const MAX_TOKENS_CAP = 4000;    // includes the model's thinking tokens
 const RATE_LIMIT = 60;          // requests per window, per visitor
 const RATE_WINDOW_MS = 60_000;  // 1 minute
 
@@ -100,7 +100,7 @@ export default {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") return new Response(null, { status: allowedOrigin ? 204 : 403, headers: cors });
-    if (request.method === "GET") return json({ ok: true, service: "aegis-api", version: 3, accessCode: !!env.ACCESS_CODE }, 200, cors);
+    if (request.method === "GET") return json({ ok: true, service: "aegis-api", version: 4, accessCode: !!env.ACCESS_CODE }, 200, cors);
     if (request.method !== "POST") return json({ error: "Method not allowed" }, 405, cors);
 
     // Only the AEGIS site may use this Worker.

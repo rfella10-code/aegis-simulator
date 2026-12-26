@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { replyText } from "./reply.js";
 import {
   BUILDER_OPTIONS, SAFETY_PRESENTATIONS, ICONS, LOCKED_RULES, YOUTH_RULES,
   riskFor, localChecks, REVIEW_SYSTEM, reviewPayload,
@@ -64,12 +65,12 @@ export default function ScenarioBuilder({ role, initial, callAPI, onSave, onCanc
     setBusy(true);
     try {
       const data = await callAPI({
-        max_tokens: 800,
+        max_tokens: 4000,
         system: REVIEW_SYSTEM,
         messages: [{ role:"user", content: reviewPayload(d, role.label) }],
         aegis: { agent:"review" },
       });
-      const parsed = extract(data.content?.[0]?.text);
+      const parsed = extract(replyText(data));
       const verdict = ["pass","warn","block"].includes(parsed.verdict) ? parsed.verdict : "warn";
       const r = { verdict, summary: parsed.summary || "", findings: Array.isArray(parsed.findings) ? parsed.findings.slice(0, 6) : [] };
       setReview(r);

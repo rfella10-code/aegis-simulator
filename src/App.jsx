@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import ScenarioBuilder from "./ScenarioBuilder.jsx";
+import { replyText } from "./reply.js";
 import {
   loadCustom, saveCustom, newDraft, toScenario, isMinor, lockedRulesText,
   shareLink, readSharedFromHash, actorBrokeRole,
@@ -134,8 +135,11 @@ const DIRECT_URL = "https://api.anthropic.com/v1/messages";
 
 // Model fallback: a 404 from the API can mean "model not found".
 // Try current model ids in order and remember whichever the account can use.
-const MODEL_CANDIDATES = ["claude-sonnet-4-5","claude-sonnet-4-20250514","claude-3-5-sonnet-latest","claude-haiku-4-5-20251001"];
+const MODEL_CANDIDATES = ["claude-sonnet-5-6","claude-haiku-5-5"];
 let RESOLVED_MODEL = null;
+// These models think before replying, and thinking counts toward max_tokens.
+// Low effort keeps turns quick; each call's max_tokens leaves room for thinking.
+const OUTPUT_CONFIG = { effort:"low" };
 
 // Access code the user signed in with. Never stored in the code: the Worker
 // checks it against its ACCESS_CODE secret on every request.
@@ -159,7 +163,8 @@ async function checkAccessCode(code) {
 async function callAPI(body){
   // "aegis" metadata goes to the Worker, which strips it and applies the locked
   // safety rules server-side. In direct/preview mode the rules are added here.
-  const { aegis, ...plain } = body;
+  const { aegis, ...rest } = body;
+  const plain = { output_config:OUTPUT_CONFIG, ...rest };
   const withRules = (b) => (aegis?.custom && (aegis.agent==="actor"||aegis.agent==="opening"))
     ? {...b, system:`${b.system}\n\n${aegis.rulesText}`} : b;
   const url = IS_ARTIFACT ? DIRECT_URL : API_WORKER_URL;
@@ -763,12 +768,12 @@ RESPONSE RULES:
 }`;
 
   const data = await callAPI({
-    max_tokens:350,
+    max_tokens:2000,
     system,
     messages:[...trimHistory(apiHistory),{role:"user",content:responderInput}],
     aegis: scenario.custom ? {agent:"actor", custom:true, minor:isMinor(scenario), rulesText:lockedRulesText(scenario)} : {agent:"actor"}
   }).catch(e=>{throw new Error(`Actor ${e.message}`);});
-  const text = data.content?.[0]?.text || "";
+  const text = replyText(data);
   try {
     const parsed = extractJSON(text);
     const spoken = (parsed.verbal_output || "").trim();
@@ -778,7 +783,7 @@ RESPONSE RULES:
       nonverbal_cues: parsed.nonverbal_cues || ""
     };
   } catch {
-    return {verbal_output:text.slice(0,280), subject_state:subjectState, nonverbal_cues:""};
+    return {verbal_output:text.trim().slice(0,280) || "(silent — watching you)", subject_state:subjectState, nonverbal_cues:""};
   }
 }
 
@@ -843,12 +848,12 @@ Otherwise "halt" is false.
 }`;
 
   const data = await callAPI({
-    max_tokens:550,
+    max_tokens:2500,
     system,
     messages:[{role:"user",content:"Evaluate this trainee response now."}],
     aegis:{agent:"coach", custom:!!scenario.custom}
   }).catch(e=>{throw new Error(`Coach ${e.message}`);});
-  const text = data.content?.[0]?.text || "";
+  const text = replyText(data);
   try {
     const parsed = extractJSON(text);
     const safeDimensions = {...getDimensionTemplate(role.id), ...(parsed.dimensions || {})};
@@ -1055,9 +1060,9 @@ Respond ONLY as valid JSON:
       let parsed=null;
       for(let attempt=0; attempt<2 && !parsed; attempt++){
         try{
-          const data=await callAPI({max_tokens:250,system:sys,messages:[{role:"user",content:"Begin session."}],
+          const data=await callAPI({max_tokens:2000,system:sys,messages:[{role:"user",content:"Begin session."}],
             aegis: sc.custom ? {agent:"opening", custom:true, minor:isMinor(sc), rulesText:lockedRulesText(sc)} : {agent:"opening"}});
-          const text=data.content?.[0]?.text||"";
+          const text=replyText(data);
           parsed=extractJSON(text);
         }catch(e){
           if(attempt===1){

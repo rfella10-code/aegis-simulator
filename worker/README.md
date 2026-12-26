@@ -4,7 +4,7 @@ The Cloudflare Worker that sits between the AEGIS app and the Anthropic API.
 
 - Keeps the API key server-side (secret `ANTHROPIC_API_KEY`)
 - Handles CORS for the app
-- Allows only Sonnet/Haiku models and caps `max_tokens` at 1500
+- Allows only Sonnet/Haiku models and caps `max_tokens` at 4000
 - Adds the locked safety rules to every **custom-scenario** Actor call (built-in scenarios are unchanged)
 - Best-effort rate limit: 60 requests per minute per visitor
 - Logs status and timing only, never prompts or replies
